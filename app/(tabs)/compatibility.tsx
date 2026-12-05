@@ -5,6 +5,7 @@
  */
 
 import { useAds } from '@/contexts/AdContext';
+import { useReviewPrompt } from '@/hooks/useReviewPrompt';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
@@ -30,6 +31,7 @@ import { CompatibilityType } from '../../services/compatibility/types';
 export default function CompatibilityTabScreen() {
   const { language, t } = useLanguage();
   const { recordCalculation, showInterstitialIfReady } = useAds();
+  const { onPositiveResult } = useReviewPrompt();
   const [selectedType, setSelectedType] = useState<CompatibilityType>('person-person');
   const [result, setResult] = useState<UniversalCompatibilityResult | null>(null);
   const [activeTab, setActiveTab] = useState<'input' | 'results'>('input');
@@ -65,6 +67,7 @@ export default function CompatibilityTabScreen() {
     // Show interstitial ad (throttled)
     const shouldShow = recordCalculation();
     if (shouldShow) showInterstitialIfReady();
+    onPositiveResult({ adShown: shouldShow });
   };
 
   const handleReset = () => {

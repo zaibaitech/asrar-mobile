@@ -3,6 +3,7 @@
  * Deep self-discovery through sacred numerology (name + mother's name analysis)
  */
 import { useAds } from '@/contexts/AdContext';
+import { useReviewPrompt } from '@/hooks/useReviewPrompt';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -52,6 +53,7 @@ export default function WhoAmICalculator() {
   const { t, language } = useLanguage();
   const dateLocale = language === 'fr' ? 'fr-FR' : language === 'ar' ? 'ar' : 'en-US';
   const { recordCalculation, showInterstitialIfReady } = useAds();
+  const { onPositiveResult } = useReviewPrompt();
   const { profile } = useProfile();
   const { calculate, loading: nameCalculationLoading, error, result } = useIstikhara();
   // The DOB path doesn't go through useIstikhara() (it resolves locally via
@@ -368,6 +370,7 @@ export default function WhoAmICalculator() {
       // Show interstitial ad (throttled)
       const shouldShow = recordCalculation();
       if (shouldShow) showInterstitialIfReady();
+      onPositiveResult({ adShown: shouldShow });
     } catch (err) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
@@ -394,6 +397,7 @@ export default function WhoAmICalculator() {
       
       // Save to history
       HistoryService.saveCalculation(result.data, personName.trim(), motherName.trim());
+      onPositiveResult();
       
       try {
         router.push({

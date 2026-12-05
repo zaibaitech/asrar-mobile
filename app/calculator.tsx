@@ -1,4 +1,5 @@
 import { useAds } from '@/contexts/AdContext';
+import { useReviewPrompt } from '@/hooks/useReviewPrompt';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stack } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
@@ -19,6 +20,7 @@ export default function CalculatorScreen() {
   const colors = CalculatorColors;
   const { t } = useLanguage();
   const { recordCalculation, showInterstitialIfReady } = useAds();
+  const { onPositiveResult } = useReviewPrompt();
 
   // Enhanced Calculator State
   const [calculationType, setCalculationType] = useState<CalculationType>('name');
@@ -187,7 +189,7 @@ export default function CalculatorScreen() {
           setBirthInsights(insights);
           if (!silentRecalcRef.current) setActiveTab('results');
           setIsLoading(false);
-          if (!silentRecalcRef.current) { const s = recordCalculation(); if (s) showInterstitialIfReady(); }
+          if (!silentRecalcRef.current) { const s = recordCalculation(); if (s) showInterstitialIfReady(); onPositiveResult({ adShown: s }); }
           return;
 
         default:
@@ -199,7 +201,7 @@ export default function CalculatorScreen() {
       if (calculationType === 'quran' && selectedSurah && selectedAyah) {
         lastQuranSelectionRef.current = `${selectedSurah}:${selectedAyah}:${system}`;
       }
-      if (!silentRecalcRef.current) { const s = recordCalculation(); if (s) showInterstitialIfReady(); }
+      if (!silentRecalcRef.current) { const s = recordCalculation(); if (s) showInterstitialIfReady(); onPositiveResult({ adShown: s }); }
     } catch (error) {
       console.error('Calculation error:', error);
       setCurrentResult(null);
