@@ -13,7 +13,7 @@
  */
 
 import { useProfile } from '@/contexts/ProfileContext';
-import { getAdUnitId, shouldShowAds, shouldShowInterstitial } from '@/services/AdService';
+import { getAdUnitId, initInterstitialThrottle, shouldShowAds, shouldShowInterstitial, takePendingInterstitialShow } from '@/services/AdService';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 // Lazy-load the AdMob SDK to avoid crashes when not configured / in Expo Go
@@ -50,7 +50,7 @@ export interface AdContextType {
   /** Whether the SDK has been initialized */
   sdkReady: boolean;
 
-  /** Show an interstitial ad (throttled: every 3rd calculation) */
+  /** Show an interstitial ad (throttled by the new-user grace period, every 5th calculation, and a 3-minute gap) */
   showInterstitialIfReady: () => void;
 
   /** Show a rewarded ad. Resolves true if the user earned the reward. */
@@ -235,6 +235,16 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
   }, [sdkReady, adsEnabled, loadRewarded]);
 
   // ============================================================================
+  // INTERSTITIAL FREQUENCY INIT
+  // ============================================================================
+
+  useEffect(() => {
+    initInterstitialThrottle().catch(() => {
+      // best-effort; shouldShowInterstitial stays closed until ready
+    });
+  }, []);
+
+  // ============================================================================
   // PUBLIC METHODS
   // ============================================================================
 
@@ -251,6 +261,8 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
    * Called automatically after recordCalculation() returns true.
    */
   const showInterstitialIfReady = useCallback(() => {
+    // Consume the slot first so a later unsolicited show cannot fire it.
+    if (!takePendingInterstitialShow()) return;
     if (!adsEnabled || !interstitialLoaded || !interstitialRef.current) return;
     try {
       interstitialRef.current.show();

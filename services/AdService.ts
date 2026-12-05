@@ -5,7 +5,7 @@
  *
  * Features:
  * - Banner, Interstitial, and Rewarded ads via Google AdMob
- * - Interstitial throttling (every N-th calculation)
+ * - Interstitial throttling (7-day new-user grace, then every N-th calculation with a minimum interval)
  * - Admin bypass (no ads for admin/premium users)
  * - Test ad unit IDs for development, real IDs for production
  * - iOS ATT (App Tracking Transparency) consent handling
@@ -16,7 +16,26 @@
  * 3. Build with EAS (ads don't work in Expo Go)
  */
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+
+import { getOnboardingCompleted } from '@/services/OnboardingService';
+import {
+  INTERSTITIAL_FREQUENCY_RULES,
+  evaluateInterstitialFrequency,
+} from '@/services/interstitialFrequency';
+
+export { INTERSTITIAL_FREQUENCY_RULES, evaluateInterstitialFrequency } from '@/services/interstitialFrequency';
+
+/** Persisted epoch ms of the first app launch. Not a user profile field. */
+export const FIRST_LAUNCH_AT_KEY = '@asrar_first_launch_at';
+/** Persisted epoch ms of the last interstitial that was allowed. */
+export const LAST_INTERSTITIAL_AT_KEY = '@asrar_last_interstitial_at';
+
+export type KeyValueStorage = {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+};
 
 // ============================================================================
 // AD UNIT IDS
@@ -90,18 +109,104 @@ export function getAdUnitId(type: 'BANNER' | 'INTERSTITIAL' | 'REWARDED'): strin
 // ============================================================================
 // INTERSTITIAL THROTTLE
 // ============================================================================
+//
+// Rules (see INTERSTITIAL_FREQUENCY_RULES):
+// - No interstitials during the first 7 days after first launch
+// - After that, at most every 5th calculation AND at least 3 minutes
+//   since the last interstitial
+// The calculation counter stays in memory (same as before) and resets
+// when the JS runtime restarts. First-launch and last-shown times persist.
 
-/** Show an interstitial ad every N-th calculation */
-const INTERSTITIAL_FREQUENCY = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 let _calcCount = 0;
+let _firstLaunchAt: number | null = null;
+let _lastInterstitialAt: number | null = null;
+let _ready = false;
+let _pendingInterstitial = false;
+let _initPromise: Promise<void> | null = null;
+
+function parseTimestamp(raw: string | null): number | null {
+  if (!raw) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * Load (or stamp) the first-launch timestamp and the last interstitial time.
+ * Call once at app start so the grace period begins on the first session,
+ * before onboarding is marked complete.
+ *
+ * If this is an existing install (onboarding already completed) and no
+ * first-launch timestamp exists yet, the grace period is skipped so current
+ * users are not given another 7 ad-free days after updating.
+ */
+export async function initInterstitialThrottle(
+  now: number = Date.now(),
+  storage: KeyValueStorage = AsyncStorage
+): Promise<void> {
+  if (_ready) return;
+  if (_initPromise) return _initPromise;
+
+  _initPromise = (async () => {
+    try {
+      const existingFirst = parseTimestamp(await storage.getItem(FIRST_LAUNCH_AT_KEY));
+      if (existingFirst != null) {
+        _firstLaunchAt = existingFirst;
+      } else {
+        const onboardingDone = await getOnboardingCompleted();
+        const firstLaunchAt = onboardingDone
+          ? now - INTERSTITIAL_FREQUENCY_RULES.gracePeriodDays * DAY_MS
+          : now;
+        _firstLaunchAt = firstLaunchAt;
+        await storage.setItem(FIRST_LAUNCH_AT_KEY, String(firstLaunchAt));
+      }
+
+      _lastInterstitialAt = parseTimestamp(await storage.getItem(LAST_INTERSTITIAL_AT_KEY));
+    } catch {
+      if (_firstLaunchAt == null) {
+        _firstLaunchAt = now;
+      }
+    } finally {
+      _ready = true;
+    }
+  })();
+
+  return _initPromise;
+}
 
 /**
  * Increment the calculation counter and return true if an interstitial should show.
  */
-export function shouldShowInterstitial(): boolean {
+export function shouldShowInterstitial(now: number = Date.now()): boolean {
   _calcCount += 1;
-  return _calcCount % INTERSTITIAL_FREQUENCY === 0;
+  const allowed =
+    _ready &&
+    evaluateInterstitialFrequency({
+      now,
+      firstLaunchAt: _firstLaunchAt,
+      calculationCount: _calcCount,
+      lastInterstitialAt: _lastInterstitialAt,
+    });
+
+  if (allowed) {
+    _lastInterstitialAt = now;
+    _pendingInterstitial = true;
+    AsyncStorage.setItem(LAST_INTERSTITIAL_AT_KEY, String(now)).catch(() => {});
+  }
+
+  return allowed;
+}
+
+/**
+ * Consume a pending interstitial slot previously granted by shouldShowInterstitial().
+ * showInterstitialIfReady() uses this so screens that always call show after
+ * recordCalculation() still respect the frequency rule.
+ */
+export function takePendingInterstitialShow(): boolean {
+  const pending = _pendingInterstitial;
+  _pendingInterstitial = false;
+  return pending;
 }
 
 /**
@@ -109,6 +214,7 @@ export function shouldShowInterstitial(): boolean {
  */
 export function resetCalcCounter(): void {
   _calcCount = 0;
+  _pendingInterstitial = false;
 }
 
 /**
@@ -116,6 +222,18 @@ export function resetCalcCounter(): void {
  */
 export function getCalcCount(): number {
   return _calcCount;
+}
+
+/**
+ * Test helper: clear in-memory throttle state. Does not touch AsyncStorage.
+ */
+export function resetInterstitialThrottleState(): void {
+  _calcCount = 0;
+  _firstLaunchAt = null;
+  _lastInterstitialAt = null;
+  _ready = false;
+  _pendingInterstitial = false;
+  _initPromise = null;
 }
 
 // ============================================================================
