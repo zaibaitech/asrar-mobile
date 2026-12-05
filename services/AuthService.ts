@@ -71,6 +71,88 @@ async function fetchWithTimeout(
   }
 }
 
+// ----------------------------------------------------------------------------
+// Auth request helper (sign-up / sign-in)
+// ----------------------------------------------------------------------------
+// Separates three failure types so the UI can tell the user the truth:
+//  - network: fetch rejected or timed out (retried once)
+//  - server:  HTTP response received but not usable (non-JSON body, 5xx)
+//  - auth:    HTTP non-2xx with a Supabase JSON error (code/message used)
+// Never logs request bodies or any user input.
+
+const AUTH_REQUEST_TIMEOUT_MS = 15000;
+const AUTH_RETRY_DELAY_MS = 800;
+
+type AuthRequestOutcome =
+  | { kind: 'network'; code: 'NETWORK_ERROR' | 'TIMEOUT'; retried: boolean }
+  | { kind: 'response'; ok: boolean; status: number; json: any | null; retried: boolean };
+
+async function authRequestOnce(url: string, init: RequestInit): Promise<AuthRequestOutcome> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, AUTH_REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    const text = await response.text();
+    let json: any | null = null;
+    try {
+      const parsed = text ? JSON.parse(text) : null;
+      json = parsed !== null && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      json = null; // non-JSON body (HTML error page, empty body, captive portal)
+    }
+    return { kind: 'response', ok: response.ok, status: response.status, json, retried: false };
+  } catch {
+    // fetch rejected, aborted by our timeout, or the body could not be read
+    return { kind: 'network', code: timedOut ? 'TIMEOUT' : 'NETWORK_ERROR', retried: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** One request with a 15 s timeout and ONE automatic retry for network/timeout failures only. */
+async function authRequest(url: string, init: RequestInit): Promise<AuthRequestOutcome> {
+  const first = await authRequestOnce(url, init);
+  if (first.kind !== 'network') return first;
+
+  await new Promise((resolve) => setTimeout(resolve, AUTH_RETRY_DELAY_MS));
+  const second = await authRequestOnce(url, init);
+  return { ...second, retried: true };
+}
+
+function authErrorFromOutcome(
+  outcome: AuthRequestOutcome,
+  fallbackCode: string,
+  fallbackMessage: string
+): AuthError {
+  if (outcome.kind === 'network') {
+    return {
+      code: outcome.code,
+      message: outcome.code === 'TIMEOUT' ? 'The request timed out' : 'Network request failed',
+    };
+  }
+
+  const json = outcome.json;
+  if (!json) {
+    // HTTP response that is not JSON: the server answered, so this is NOT a network error.
+    return { code: 'SERVER_ERROR', message: `Server error (${outcome.status})` };
+  }
+
+  const rawCode = typeof json.error_code === 'string' ? json.error_code : '';
+  const message: string = json.error_description || json.msg || json.message || '';
+  let code = rawCode;
+  if (!code) {
+    if (outcome.status === 429) code = 'over_request_rate_limit';
+    else if (outcome.status >= 500) code = 'SERVER_ERROR';
+    else code = fallbackCode;
+  }
+  return { code, message: message || fallbackMessage };
+}
+
 async function deleteUserViaEdgeFunction(session: AuthSession): Promise<{ ok: boolean; error: AuthError | null }> {
   // This requires a deployed Supabase Edge Function at: /functions/v1/delete-user
   // The function must run with the SERVICE_ROLE key (server-side) and verify the caller.
@@ -598,7 +680,7 @@ export async function signUp(data: SignUpData): Promise<{
       };
     }
     
-    const response = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+    const outcome = await authRequest(`${SUPABASE_URL}/auth/v1/signup`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -614,13 +696,17 @@ export async function signUp(data: SignUpData): Promise<{
       }),
     });
     
-    const result = await response.json();
-    
-    if (!response.ok) {
-      const errorCode = result.error_code || '';
-      const errorMessage = result.error_description || result.message || '';
+    if (outcome.kind !== 'response' || !outcome.ok || !outcome.json) {
+      const error = authErrorFromOutcome(outcome, 'SIGNUP_FAILED', 'Sign up failed');
+      const errorMessage = error.message;
 
-      if (errorCode === 'email_exists' || errorMessage === 'User already registered') {
+      if (error.code === 'email_exists' || errorMessage === 'User already registered') {
+        // If we retried after a lost response, the first attempt may have created the
+        // account. Try signing in with the same credentials before reporting "exists".
+        if (outcome.retried) {
+          const signedIn = await signIn({ email: data.email, password: data.password });
+          if (signedIn.session) return signedIn;
+        }
         return {
           session: null,
           error: {
@@ -630,14 +716,10 @@ export async function signUp(data: SignUpData): Promise<{
         };
       }
 
-      return {
-        session: null,
-        error: {
-          code: errorCode || 'SIGNUP_FAILED',
-          message: errorMessage || 'Sign up failed',
-        },
-      };
+      return { session: null, error };
     }
+
+    const result = outcome.json;
     
     // Skip email confirmation if backend is configured to auto-confirm
     // Note: To disable email confirmation, go to Supabase Dashboard:
@@ -685,15 +767,17 @@ export async function signUp(data: SignUpData): Promise<{
     return { session, error: null };
     
   } catch (error) {
+    // Request errors are handled in authRequest(); anything here is an unexpected
+    // local failure (e.g. secure storage). Do not report it as a network problem.
     if (__DEV__) {
-      console.error('[AuthService] Sign up error:', error);
+      console.error('[AuthService] Sign up error:', error instanceof Error ? error.message : 'unknown');
     }
     
     return {
       session: null,
       error: {
-        code: 'NETWORK_ERROR',
-        message: error instanceof Error ? error.message : 'Network error',
+        code: 'SIGNUP_FAILED',
+        message: 'Sign up failed',
       },
     };
   }
@@ -714,7 +798,7 @@ export async function signIn(data: SignInData): Promise<{
       };
     }
     
-    const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    const outcome = await authRequest(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -726,11 +810,10 @@ export async function signIn(data: SignInData): Promise<{
       }),
     });
     
-    const result = await response.json();
-    
-    if (!response.ok) {
-      const errorCode = result.error_code || '';
-      const errorMessage = result.error_description || result.message || '';
+    if (outcome.kind !== 'response' || !outcome.ok || !outcome.json) {
+      const error = authErrorFromOutcome(outcome, 'SIGNIN_FAILED', 'Sign in failed');
+      const errorCode = error.code;
+      const errorMessage = error.message;
 
       if (errorCode === 'email_not_confirmed' || errorMessage === 'Email not confirmed') {
         await resendEmailConfirmation(data.email);
@@ -743,14 +826,10 @@ export async function signIn(data: SignInData): Promise<{
         };
       }
 
-      return {
-        session: null,
-        error: {
-          code: errorCode || 'SIGNIN_FAILED',
-          message: errorMessage || 'Sign in failed',
-        },
-      };
+      return { session: null, error };
     }
+
+    const result = outcome.json;
     
     // Check if email confirmation is required
     if (result.user && !result.access_token) {
@@ -788,14 +867,14 @@ export async function signIn(data: SignInData): Promise<{
     
   } catch (error) {
     if (__DEV__) {
-      console.error('[AuthService] Sign in error:', error);
+      console.error('[AuthService] Sign in error:', error instanceof Error ? error.message : 'unknown');
     }
     
     return {
       session: null,
       error: {
-        code: 'NETWORK_ERROR',
-        message: error instanceof Error ? error.message : 'Network error',
+        code: 'SIGNIN_FAILED',
+        message: 'Sign in failed',
       },
     };
   }

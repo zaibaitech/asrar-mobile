@@ -296,6 +296,22 @@ export async function requestNotificationPermissions(): Promise<boolean> {
 }
 
 /**
+ * Check notification permission WITHOUT prompting the user.
+ * Use this for automatic/background scheduling. Only user-initiated actions
+ * (turning reminders on in settings) should call requestNotificationPermissions().
+ */
+export async function hasNotificationPermission(): Promise<boolean> {
+  try {
+    await initNotifications();
+    const { status } = await Notifications.getPermissionsAsync();
+    return status === 'granted';
+  } catch (error) {
+    console.warn('Error checking notification permissions:', error);
+    return false;
+  }
+}
+
+/**
  * Get adhan settings
  */
 export async function getAdhanSettings(): Promise<AdhanSettings> {
@@ -341,8 +357,8 @@ export async function schedulePrayerNotifications(
       return;
     }
 
-    // Check permissions
-    const hasPermission = await requestNotificationPermissions();
+    // Check permission only (never prompt from automatic scheduling)
+    const hasPermission = await hasNotificationPermission();
     if (!hasPermission) {
       return;
     }

@@ -1,6 +1,7 @@
 /**
  * Notification Initialization Component
- * Initializes all notification services on app startup
+ * Re-schedules notifications on app startup for users who ALREADY granted
+ * permission. It never shows the permission prompt itself.
  * 
  * Triggered when:
  * - App starts
@@ -37,17 +38,15 @@ export function NotificationInitializer() {
 
   const initializeNotifications = async () => {
     try {
-      // Request permissions
+      // Do NOT prompt for notification permission at launch. The system prompt is
+      // shown only when the user turns on prayer reminders / notifications in
+      // settings (adhan-settings, notification-settings) or another feature that
+      // needs it. Here we only read the current status, so users who already
+      // granted permission keep their schedules refreshed.
       const { status: existingStatus } = await Notifications.getPermissionsAsync();
-      let finalStatus = existingStatus;
-      
+
       if (existingStatus !== 'granted') {
-        const { status } = await Notifications.requestPermissionsAsync();
-        finalStatus = status;
-      }
-      
-      if (finalStatus !== 'granted') {
-        console.log('Notification permissions not granted');
+        console.log('Notification permission not granted yet; skipping scheduling at launch');
         return;
       }
 
