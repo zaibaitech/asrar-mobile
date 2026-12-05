@@ -7,6 +7,7 @@ import ArabicKeyboard from '@/components/istikhara/ArabicKeyboard';
 import { PremiumSection } from '@/components/subscription/PremiumSection';
 import { DarkTheme, ElementAccents, Spacing, Typography } from '@/constants/DarkTheme';
 import { useAds } from '@/contexts/AdContext';
+import { useReviewPrompt } from '@/hooks/useReviewPrompt';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
@@ -35,6 +36,7 @@ type ReadingType = 'explore' | 'personal';
 
 export default function NameDestinyHomeScreen() {
   const { recordCalculation, showInterstitialIfReady } = useAds();
+  const { onPositiveResult } = useReviewPrompt();
   const { t } = useLanguage();
   const { abjadSystem } = useAbjad();
   const insets = useSafeAreaInsets();
@@ -103,6 +105,7 @@ export default function NameDestinyHomeScreen() {
     // Show interstitial ad (throttled)
     const shouldShow = recordCalculation();
     if (shouldShow) showInterstitialIfReady();
+    onPositiveResult({ adShown: shouldShow });
 
     // Scroll to results after a brief delay
     setTimeout(() => {
