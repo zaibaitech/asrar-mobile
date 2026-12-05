@@ -6,6 +6,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import {
+    Alert,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -16,18 +17,22 @@ import {
 import { SimpleSlider } from '../components/SimpleSlider';
 import { DarkTheme, Spacing, Typography } from '../constants/DarkTheme';
 import { useLanguage } from '../contexts/LanguageContext';
+import { registerAdhanBackgroundTask } from '../services/AdhanBackgroundTask';
 import {
     AdhanSettings,
     cancelAllPrayerNotifications,
     getAdhanDiagnostics,
     getAdhanSettings,
     getScheduledNotificationsCount,
+    hasNotificationPermission,
+    requestNotificationPermissions,
     saveAdhanSettings,
     scheduleTestPrayerNotification,
 } from '../services/AdhanNotificationService';
 
 export default function AdhanSettingsScreen() {
-  const { t } = useLanguage();
+  const { t, tSafe } = useLanguage();
+  const [permissionGranted, setPermissionGranted] = useState(false);
   const [settings, setSettings] = useState<AdhanSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [scheduledCount, setScheduledCount] = useState<number>(0);
@@ -48,6 +53,8 @@ export default function AdhanSettingsScreen() {
     try {
       const saved = await getAdhanSettings();
       setSettings(saved);
+      // Read-only check: the system prompt is only shown when the user turns reminders on.
+      setPermissionGranted(await hasNotificationPermission());
     } catch (error) {
       console.error('Failed to load settings:', error);
     } finally {
@@ -75,6 +82,25 @@ export default function AdhanSettingsScreen() {
   ) => {
     if (!settings) return;
 
+    // Turning prayer reminders ON is where we ask for notification permission.
+    if (key === 'enabled' && value) {
+      const granted = permissionGranted || (await requestNotificationPermissions());
+      setPermissionGranted(granted);
+      if (!granted) {
+        Alert.alert(
+          tSafe('notificationSettingsScreen.permissions.requiredTitle', 'Permissions Required'),
+          tSafe('notificationSettingsScreen.permissions.requiredMessage', 'Please enable notifications in your device settings to receive spiritual guidance and prayer reminders.'),
+          [{ text: tSafe('common.buttons.ok', 'OK') }]
+        );
+        return;
+      }
+      try {
+        await registerAdhanBackgroundTask();
+      } catch (e) {
+        console.warn('Failed to register adhan background task:', e);
+      }
+    }
+
     const updated = { ...settings, [key]: value };
     setSettings(updated);
     await saveAdhanSettings({ [key]: value });
@@ -85,6 +111,8 @@ export default function AdhanSettingsScreen() {
       await refreshDiagnostics();
     }
   };
+
+  const remindersOn = !!settings?.enabled && permissionGranted;
 
   if (loading || !settings) {
     return (
@@ -115,16 +143,16 @@ export default function AdhanSettingsScreen() {
               </Text>
             </View>
             <Switch
-              value={settings.enabled}
+              value={remindersOn}
               onValueChange={(value) => updateSetting('enabled', value)}
               trackColor={{ false: '#3e3e3e', true: '#64B5F6' }}
-              thumbColor={settings.enabled ? '#ffffff' : '#f4f3f4'}
+              thumbColor={remindersOn ? '#ffffff' : '#f4f3f4'}
             />
           </View>
         </View>
 
         {/* Prayer Selection */}
-        {settings.enabled && (
+        {remindersOn && (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>{t('adhanSettings.prayersToNotify.title')}</Text>
             
@@ -153,7 +181,7 @@ export default function AdhanSettingsScreen() {
         )}
 
         {/* Sound Settings */}
-        {settings.enabled && (
+        {remindersOn && (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>{t('adhanSettings.sound.title')}</Text>
 
@@ -202,7 +230,7 @@ export default function AdhanSettingsScreen() {
         )}
 
         {/* Adhan Selection */}
-        {settings.enabled && settings.playSound && (
+        {remindersOn && settings.playSound && (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>{t('adhanSettings.selection.title')}</Text>
 
@@ -259,7 +287,7 @@ export default function AdhanSettingsScreen() {
         )}
 
         {/* Reminder */}
-        {settings.enabled && (
+        {remindersOn && (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>{t('adhanSettings.reminder.title')}</Text>
             <View style={styles.settingInfo}>

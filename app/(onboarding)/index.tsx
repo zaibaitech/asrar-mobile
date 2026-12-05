@@ -8,7 +8,7 @@ import appLogo from '@/assets/images/logo_1024_transparent.png';
 import { DarkTheme, Spacing } from '@/constants/DarkTheme';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { setOnboardingCompleted } from '@/services/OnboardingService';
-import { setGuestMode } from '@/services/SessionModeService';
+import { enterGuestMode } from '@/services/SessionModeService';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
@@ -214,30 +214,30 @@ const FinalCardContent = ({ t, onSignUp, onSignIn, onContinueAsGuest }: { t: (k:
     <Text style={styles.finalDescription}>{t('onboarding.final.description')}</Text>
     
     <View style={styles.finalActions}>
-      <TouchableOpacity style={styles.primaryBtn} onPress={onSignUp} activeOpacity={0.85}>
+      <TouchableOpacity style={styles.primaryBtn} onPress={onContinueAsGuest} activeOpacity={0.85}>
         <LinearGradient colors={['#8B5CF6', '#7C3AED']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.primaryGradient}>
-          <Ionicons name="person-add" size={20} color="#FFFFFF" />
-          <Text style={styles.primaryText}>{t('onboarding.final.createAccount')}</Text>
+          <Text style={styles.primaryText}>{t('onboarding.final.continueGuest')}</Text>
+          <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
         </LinearGradient>
       </TouchableOpacity>
-      
-      <TouchableOpacity style={styles.secondaryBtn} onPress={onSignIn} activeOpacity={0.8}>
-        <Ionicons name="log-in" size={18} color="#8B5CF6" />
-        <Text style={styles.secondaryText}>{t('onboarding.final.signIn')}</Text>
-      </TouchableOpacity>
-      
+
+      <Text style={styles.guestNote}>{t('onboarding.final.guestNote')}</Text>
+
       <View style={styles.divider}>
         <View style={styles.dividerLine} />
         <Text style={styles.dividerText}>{t('onboarding.final.or')}</Text>
         <View style={styles.dividerLine} />
       </View>
-      
-      <TouchableOpacity style={styles.guestBtn} onPress={onContinueAsGuest} activeOpacity={0.7}>
-        <Text style={styles.guestText}>{t('onboarding.final.continueGuest')}</Text>
-        <Ionicons name="arrow-forward" size={16} color="rgba(255,255,255,0.6)" />
+
+      <TouchableOpacity style={styles.secondaryBtn} onPress={onSignUp} activeOpacity={0.8}>
+        <Ionicons name="person-add" size={18} color="#8B5CF6" />
+        <Text style={styles.secondaryText}>{t('onboarding.final.createAccount')}</Text>
       </TouchableOpacity>
-      
-      <Text style={styles.guestNote}>{t('onboarding.final.guestNote')}</Text>
+
+      <TouchableOpacity style={styles.secondaryBtn} onPress={onSignIn} activeOpacity={0.8}>
+        <Ionicons name="log-in" size={18} color="#8B5CF6" />
+        <Text style={styles.secondaryText}>{t('onboarding.final.signIn')}</Text>
+      </TouchableOpacity>
     </View>
   </View>
 );
@@ -273,7 +273,7 @@ export default function OnboardingScreen() {
 
   const handleSignIn = useCallback(async () => { triggerHaptic(); await setOnboardingCompleted(true); router.replace('/auth'); }, [router, triggerHaptic]);
   const handleSignUp = useCallback(async () => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); await setOnboardingCompleted(true); router.replace('/auth'); }, [router]);
-  const handleContinueAsGuest = useCallback(async () => { triggerHaptic(); await setOnboardingCompleted(true); await setGuestMode(true); router.replace('/(tabs)'); }, [router, triggerHaptic]);
+  const handleContinueAsGuest = useCallback(async () => { triggerHaptic(); await enterGuestMode(); router.replace('/(tabs)'); }, [router, triggerHaptic]);
 
   const renderSlide = useCallback(({ item, index }: { item: OnboardingSlide; index: number }) => {
     const isActive = index === currentIndex;

@@ -10,6 +10,7 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { setOnboardingCompleted } from './OnboardingService';
 
 const GUEST_MODE_KEY = '@asrar_guest_mode';
 
@@ -47,6 +48,16 @@ export async function clearGuestMode(): Promise<void> {
   } catch (error) {
     console.error('Error clearing guest mode:', error);
   }
+}
+
+/**
+ * Enter guest mode: mark onboarding done and flag the session as guest.
+ * Shared by the onboarding final card and the auth screen's "Continue as guest".
+ * Callers navigate to /(tabs) afterwards.
+ */
+export async function enterGuestMode(): Promise<void> {
+  await setOnboardingCompleted(true);
+  await setGuestMode(true);
 }
 
 /**

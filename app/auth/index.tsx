@@ -15,7 +15,7 @@ import { DarkTheme } from '@/constants/DarkTheme';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useProfile } from '@/contexts/ProfileContext';
 import { OAuthProvider, checkAuthBackendHealth, getAuthBackendPrereq, getConfiguredOAuthProviders, loadProfileFromCloud, requestPasswordReset, signIn, signInWithOAuth, signUp } from '@/services/AuthService';
-import { clearGuestMode } from '@/services/SessionModeService';
+import { clearGuestMode, enterGuestMode } from '@/services/SessionModeService';
 import { evaluatePasswordStrength, getPasswordStrengthLabel } from '@/utils/passwordStrength';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -56,6 +56,9 @@ export default function AuthScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<OAuthProvider | null>(null);
+  // Set when sign-up/sign-in fails with a network, timeout or server error.
+  // Shows the guest-fallback notice. Holds only a boolean, never user input.
+  const [serverUnreachable, setServerUnreachable] = useState(false);
 
   const [backendStatus, setBackendStatus] = useState<BackendStatus>({
     configured: true,
@@ -118,7 +121,8 @@ export default function AuthScreen() {
     switch (errorCode) {
       case 'auth/email-already-in-use':
       case 'User already registered':
-      case 'SIGNUP_FAILED':
+      case 'EMAIL_EXISTS':
+      case 'email_exists':
         return tSafe('authScreen.errors.emailExists', 'This email is already registered. Try signing in instead.');
       
       case 'auth/invalid-email':
@@ -132,13 +136,29 @@ export default function AuthScreen() {
       case 'auth/network-request-failed':
       case 'Network request failed':
       case 'NETWORK_ERROR':
-        return tSafe('authScreen.errors.network', 'No internet connection. Please check your network.');
+      case 'TIMEOUT':
+      case 'SERVER_ERROR':
+        return tSafe('authScreen.errors.serverUnreachable', "We couldn't reach the server. You can use Asrariya now as a guest and create an account later.");
+
+      case 'invalid_credentials':
+        return tSafe('authScreen.errors.invalidCredentials', 'Incorrect email or password.');
+
+      case 'SIGNIN_FAILED':
+        return tSafe('authScreen.errors.signInFailed', 'Failed to sign in');
+
+      case 'over_request_rate_limit':
+      case 'over_email_send_rate_limit':
+        return tSafe('authScreen.errors.rateLimited', 'Too many attempts. Please wait a few minutes and try again.');
+
+      case 'weak_password':
+        return tSafe('authScreen.errors.passwordMin', 'Password must be at least 6 characters.');
+
+      case 'email_address_invalid':
+      case 'validation_failed':
+        return tSafe('authScreen.errors.invalidEmail', 'Please enter a valid email address.');
       
       case 'NOT_CONFIGURED':
         return tSafe('authScreen.errors.notConfigured', 'Backend is not configured. Please check environment variables.');
-
-      case 'TIMEOUT':
-        return tSafe('authScreen.errors.timeout', 'Backend check timed out. Please try again.');
 
       case 'HEALTH_CHECK_FAILED':
         return tSafe('authScreen.errors.healthFailed', 'Backend is unreachable. Please check your network and try again.');
@@ -148,7 +168,12 @@ export default function AuthScreen() {
     }
   };
   
+  // Network, timeout and server failures get the guest-fallback notice.
+  const isUnreachableError = (code?: string): boolean =>
+    code === 'NETWORK_ERROR' || code === 'TIMEOUT' || code === 'SERVER_ERROR';
+
   const handleSignUp = async () => {
+    setServerUnreachable(false);
     if (!email || !password) {
       Alert.alert(
         tSafe('common.error', 'Error'),
@@ -228,6 +253,9 @@ export default function AuthScreen() {
             },
           ]
         );
+      } else if (isUnreachableError(result.error?.code)) {
+        // Network/timeout/server failure: inline notice with "Continue as guest"
+        setServerUnreachable(true);
       } else {
         // ❌ ACTUAL ERROR - Only show error for real failures
         const errorMessage = getErrorMessage(result.error?.code || result.error?.message || '');
@@ -235,13 +263,14 @@ export default function AuthScreen() {
       }
     } catch (error) {
       Alert.alert(tSafe('common.error', 'Error'), tSafe('authScreen.errors.unexpected', 'An unexpected error occurred'));
-      console.error('Sign up error:', error);
+      console.error('Sign up error:', error instanceof Error ? error.message : 'unknown');
     } finally {
       setLoading(false);
     }
   };
   
   const handleSignIn = async () => {
+    setServerUnreachable(false);
     if (!email || !password) {
       Alert.alert(tSafe('common.error', 'Error'), tSafe('authScreen.errors.fillFields', 'Please fill in all fields'));
       return;
@@ -317,18 +346,25 @@ export default function AuthScreen() {
             },
           ]
         );
+      } else if (isUnreachableError(result.error?.code)) {
+        // Network/timeout/server failure: inline notice with "Continue as guest"
+        setServerUnreachable(true);
+      } else if (result.error?.code === 'NOT_CONFIGURED') {
+        Alert.alert(tSafe('common.error', 'Error'), getErrorMessage('NOT_CONFIGURED'));
       } else {
-        Alert.alert(tSafe('common.error', 'Error'), result.error?.message || tSafe('authScreen.errors.signInFailed', 'Failed to sign in'));
+        Alert.alert(tSafe('common.error', 'Error'), getErrorMessage(result.error?.code || '') || tSafe('authScreen.errors.signInFailed', 'Failed to sign in'));
       }
     } catch (error) {
       Alert.alert(tSafe('common.error', 'Error'), tSafe('authScreen.errors.unexpected', 'An unexpected error occurred'));
-      console.error('Sign in error:', error);
+      console.error('Sign in error:', error instanceof Error ? error.message : 'unknown');
     } finally {
       setLoading(false);
     }
   };
   
-  const handleContinueAsGuest = () => {
+  // Same guest handler the onboarding final card uses (marks onboarding done + guest mode).
+  const handleContinueAsGuest = async () => {
+    await enterGuestMode();
     router.replace('/(tabs)');
   };
 
@@ -473,7 +509,7 @@ export default function AuthScreen() {
             <View style={styles.tabContainer}>
               <TouchableOpacity
                 style={[styles.tab, mode === 'signup' && styles.tabActive]}
-                onPress={() => setMode('signup')}
+                onPress={() => { setMode('signup'); setServerUnreachable(false); }}
               >
                 <Text style={[styles.tabText, mode === 'signup' && styles.tabTextActive]}>
                   {t('auth.signUp')}
@@ -482,7 +518,7 @@ export default function AuthScreen() {
               
               <TouchableOpacity 
                 style={[styles.tab, mode === 'signin' && styles.tabActive]}
-                onPress={() => setMode('signin')}
+                onPress={() => { setMode('signin'); setServerUnreachable(false); }}
               >
                 <Text style={[styles.tabText, mode === 'signin' && styles.tabTextActive]}>
                   {t('auth.signIn')}
@@ -656,6 +692,22 @@ export default function AuthScreen() {
                 </LinearGradient>
               </TouchableOpacity>
               
+              {/* Network/server failure: guest fallback */}
+              {serverUnreachable && (
+                <View style={[styles.notConfiguredBanner, { marginTop: 16, marginBottom: 0, flexDirection: 'column', alignItems: 'stretch' }]}>
+                  <Text style={styles.notConfiguredText}>
+                    {getErrorMessage('SERVER_ERROR')}
+                  </Text>
+                  <TouchableOpacity
+                    style={[styles.guestButton, { marginTop: 12 }]}
+                    onPress={handleContinueAsGuest}
+                  >
+                    <Ionicons name="person-outline" size={20} color={DarkTheme.textSecondary} />
+                    <Text style={styles.guestButtonText}>{t('auth.continueAsGuest')}</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
               {/* Forgot Password */}
               {mode === 'signin' && (
                 <TouchableOpacity style={styles.forgotButton} onPress={handleForgotPassword}>

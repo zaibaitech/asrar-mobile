@@ -252,6 +252,23 @@ export async function requestNotificationPermissions(): Promise<boolean> {
 }
 
 /**
+ * Check notification permission WITHOUT prompting the user.
+ */
+export async function hasNotificationPermission(): Promise<boolean> {
+  await initializeNotifications();
+
+  if (!Notifications) return false;
+
+  try {
+    const { status } = await Notifications.getPermissionsAsync();
+    return status === 'granted';
+  } catch (error) {
+    console.warn('Permission check failed:', error);
+    return false;
+  }
+}
+
+/**
  * Get notification preferences
  */
 export async function getNotificationPreferences(): Promise<NotificationPreferences> {
@@ -370,6 +387,11 @@ export async function scheduleNotification(
     return null;
   }
   
+  // Never schedule without permission (and never prompt from here)
+  if (!(await hasNotificationPermission())) {
+    return null;
+  }
+
   // Check if category is enabled
   if (!options?.ignoreCategoryToggle) {
     const enabled = await isCategoryEnabled(category);
@@ -576,6 +598,7 @@ export async function clearHistory(): Promise<void> {
 export default {
   initializeNotifications,
   requestNotificationPermissions,
+  hasNotificationPermission,
   getNotificationPreferences,
   updateNotificationPreferences,
   saveNotificationPreferences,
