@@ -25,7 +25,9 @@ export interface ShareAyahResult {
 }
 
 const APP_SCHEME = 'asrariya://quran';
-const SHARE_BASE = 'https://asrar.app/share/quran';
+// www is the host that serves the site directly (the apex redirects to www, which Android
+// App Links verification does not follow), so build share links on www.
+const SHARE_BASE = 'https://www.asrar.app/share/quran';
 
 export function buildAyahLinks(surahNumber: number, ayahNumber: number): ShareAyahLinks {
   const deepLink = `${APP_SCHEME}/${surahNumber}/${ayahNumber}`;
