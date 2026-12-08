@@ -368,6 +368,18 @@ export default function AuthScreen() {
     router.replace('/(tabs)');
   };
 
+  // Close button: go back when there is a previous screen (e.g. Profile);
+  // otherwise (opened from onboarding) continue into the app as a guest.
+  const handleClose = async () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    await handleContinueAsGuest();
+  };
+
+  const showBackendBanner = backendStatus.health === 'failed' || !backendStatus.configured;
+
   const handleForgotPassword = async () => {
     if (!email) {
       Alert.alert(
@@ -499,12 +511,34 @@ export default function AuthScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
+            {/* Close: back to the previous screen, or into the app as a guest */}
+            <TouchableOpacity
+              style={styles.closeButton}
+              onPress={handleClose}
+              accessibilityRole="button"
+              accessibilityLabel={tSafe('authScreen.actions.close', 'Close')}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
+              <Ionicons name="close" size={26} color={DarkTheme.textSecondary} />
+            </TouchableOpacity>
+
             {/* Logo & Title */}
             <View style={styles.header}>
               <Text style={styles.logo}>{tSafe('authScreen.brand.title', 'Asrariya ✦')}</Text>
               <Text style={styles.subtitle}>{tSafe('authScreen.brand.subtitle', 'Sacred Numerology & Mysticism')}</Text>
             </View>
             
+            {/* Continue as Guest (top). The backend banner below carries its own button when shown. */}
+            {!showBackendBanner && (
+              <TouchableOpacity
+                style={[styles.guestButton, { marginBottom: 20 }]}
+                onPress={handleContinueAsGuest}
+              >
+                <Ionicons name="person-outline" size={20} color={DarkTheme.textSecondary} />
+                <Text style={styles.guestButtonText}>{t('auth.continueAsGuest')}</Text>
+              </TouchableOpacity>
+            )}
+
             {/* Tab Switcher */}
             <View style={styles.tabContainer}>
               <TouchableOpacity
@@ -527,22 +561,33 @@ export default function AuthScreen() {
             </View>
             
             {/* Backend Not Configured Notice */}
-            {(backendStatus.health === 'failed' || !backendStatus.configured) && (
+            {showBackendBanner && (
               <View style={styles.notConfiguredBanner}>
                 <Ionicons name="information-circle" size={24} color="#f59e0b" />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.notConfiguredTitle}>
                     {backendStatus.configured
-                      ? tSafe('authScreen.backend.unreachableTitle', 'Backend Unreachable')
+                      ? tSafe('authScreen.backend.unreachableTitle', 'Accounts are temporarily unavailable')
                       : tSafe('authScreen.backend.notAvailableTitle', 'Accounts Not Available')}
                   </Text>
                   <Text style={styles.notConfiguredText}>
-                    {backendStatus.error ||
-                      (backendStatus.configured
-                        ? tSafe('authScreen.backend.unreachableMessage', 'We could not reach the backend. You can still try signing in/up to see the exact error.')
-                        : tSafe('authScreen.backend.notConfiguredMessage', 'Missing backend configuration. You can still try signing in/up to see the exact error.'))}
+                    {backendStatus.configured
+                      ? tSafe('authScreen.backend.unreachableMessage', 'You can keep using Asrariya as a guest now and create an account later.')
+                      : tSafe('authScreen.backend.notConfiguredMessage', 'You can keep using Asrariya as a guest now and create an account later.')}
                   </Text>
-                  {!backendStatus.configured && backendStatus.missing.length > 0 && (
+                  {__DEV__ && !!backendStatus.error && (
+                    <Text style={[styles.notConfiguredText, { marginTop: 6, opacity: 0.85 }]}>
+                      {backendStatus.error}
+                    </Text>
+                  )}
+                  <TouchableOpacity
+                    style={[styles.guestButton, { marginTop: 12 }]}
+                    onPress={handleContinueAsGuest}
+                  >
+                    <Ionicons name="person-outline" size={20} color={DarkTheme.textSecondary} />
+                    <Text style={styles.guestButtonText}>{t('auth.continueAsGuest')}</Text>
+                  </TouchableOpacity>
+                  {__DEV__ && !backendStatus.configured && backendStatus.missing.length > 0 && (
                     <Text style={[styles.notConfiguredText, { marginTop: 6, opacity: 0.85 }]}>
                       {tSafe('authScreen.backend.missingPrefix', 'Missing')}: {backendStatus.missing.join(', ')}
                     </Text>
@@ -780,22 +825,6 @@ export default function AuthScreen() {
               )}
             </View>
             
-            {/* Divider */}
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>{tSafe('authScreen.or', 'or')}</Text>
-              <View style={styles.dividerLine} />
-            </View>
-            
-            {/* Continue as Guest */}
-            <TouchableOpacity
-              style={styles.guestButton}
-              onPress={handleContinueAsGuest}
-            >
-              <Ionicons name="person-outline" size={20} color={DarkTheme.textSecondary} />
-              <Text style={styles.guestButtonText}>{t('auth.continueAsGuest')}</Text>
-            </TouchableOpacity>
-            
             {/* Privacy Notice */}
             <View style={styles.privacyNotice}>
               <Ionicons name="shield-checkmark" size={16} color="#10b981" />
@@ -827,6 +856,10 @@ const styles = StyleSheet.create({
   },
   
   // Header
+  closeButton: {
+    alignSelf: 'flex-end',
+    padding: 4,
+  },
   header: {
     alignItems: 'center',
     marginBottom: 32,
