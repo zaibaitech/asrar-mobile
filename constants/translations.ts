@@ -24095,8 +24095,8 @@ AVEC cette connaissance, ils comprennent : "Nous essayons tous les deux de nous 
       backend: {
         unreachableTitle: "الحسابات غير متاحة مؤقتًا",
         notAvailableTitle: "الحسابات غير متاحة",
-        unreachableMessage: "يمكنك متابعة استخدام التطبيق كضيف الآن وإنشاء حساب لاحقًا.",
-        notConfiguredMessage: "يمكنك متابعة استخدام التطبيق كضيف الآن وإنشاء حساب لاحقًا.",
+        unreachableMessage: "يمكنك الآن متابعة استخدام أسرارية كضيف وإنشاء حساب لاحقًا.",
+        notConfiguredMessage: "يمكنك الآن متابعة استخدام أسرارية كضيف وإنشاء حساب لاحقًا.",
         missingPrefix: "مفقود",
       },
       benefits: {
