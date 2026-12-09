@@ -44,7 +44,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ArabicKeyboard from '@/components/istikhara/ArabicKeyboard';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import NameAutocomplete from '@/components/NameAutocomplete';
-import { DarkTheme } from '@/constants/DarkTheme';
+import { ProfileActionRow } from '@/components/profile/ProfileActionRow';
+import { ProfileCompletionCard } from '@/components/profile/ProfileCompletionCard';
+import { ProfileDerivedCard } from '@/components/profile/ProfileDerivedCard';
+import { ProfileSectionCard } from '@/components/profile/ProfileSectionCard';
+import { BrandColors, DarkTheme } from '@/constants/DarkTheme';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useProfile } from '@/contexts/ProfileContext';
 import { clearAllUserData, deleteAccount, signOut } from '@/services/AuthService';
@@ -631,57 +635,18 @@ export default function ProfileScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Profile Completion Banner */}
-        <LinearGradient
-          colors={['rgba(139, 115, 85, 0.2)', 'rgba(139, 115, 85, 0.05)']}
-          style={styles.completionBanner}
-        >
-          <View style={styles.completionHeader}>
-            <Ionicons
-              name={completionStatus.completionPercent === 100 ? 'checkmark-circle' : 'information-circle'}
-              size={24}
-              color="#8B7355"
-            />
-            <Text style={styles.completionTitle}>
-              {t('profile.complete')}
-            </Text>
-          </View>
-          
-          {completionStatus.completionPercent < 100 && (
-            <Text style={styles.completionText}>
-              {tSafe('profileScreen.completion.missingFields', 'Add {fields} to unlock full personalization')
-                .replace('{fields}', completionStatus.missingFields.join(', '))}
-            </Text>
-          )}
-          
-          <View style={styles.completionBar}>
-            <View
-              style={[
-                styles.completionProgress,
-                { width: `${completionStatus.completionPercent}%` },
-              ]}
-            />
-          </View>
-          
-          {/* Personalization Level */}
-          <View style={styles.levelRow}>
-            <Text style={styles.levelLabel}>{t('profile.personalizationLevel')}:</Text>
-            <View style={styles.levelBadge}>
-              <Text style={styles.levelText}>
-                {personalizationLevel === 0 && t('profile.levels.none')}
-                {personalizationLevel === 1 && t('profile.levels.basic')}
-                {personalizationLevel === 2 && t('profile.levels.enhanced')}
-                {personalizationLevel === 3 && t('profile.levels.full')}
-              </Text>
-            </View>
-          </View>
-        </LinearGradient>
-        
+        <ProfileCompletionCard
+          completionPercent={completionStatus.completionPercent}
+          missingFields={completionStatus.missingFields}
+          personalizationLevel={personalizationLevel}
+        />
+
         {/* Date of Birth Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('profile.dob.title')}</Text>
-          <Text style={styles.sectionDescription}>
-            {t('profile.dob.subtitle')}
-          </Text>
+        <ProfileSectionCard
+          icon="calendar-outline"
+          title={t('profile.dob.title')}
+          description={t('profile.dob.subtitle')}
+        >
           
           <TouchableOpacity
             style={styles.dateButton}
@@ -712,14 +677,14 @@ export default function ProfileScreen() {
               <Text style={styles.dateConfirmText}>{tSafe('common.done', 'Done')}</Text>
             </TouchableOpacity>
           )}
-        </View>
+        </ProfileSectionCard>
 
         {/* Time of Birth Section (Optional) */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('profile.birthTime.title')}</Text>
-          <Text style={styles.sectionDescription}>
-            {t('profile.birthTime.subtitle')}
-          </Text>
+        <ProfileSectionCard
+          icon="time-outline"
+          title={t('profile.birthTime.title')}
+          description={t('profile.birthTime.subtitle')}
+        >
 
           <TouchableOpacity
             style={styles.dateButton}
@@ -761,45 +726,23 @@ export default function ProfileScreen() {
               <Text style={styles.dateConfirmText}>{tSafe('common.done', 'Done')}</Text>
             </TouchableOpacity>
           )}
-        </View>
+        </ProfileSectionCard>
         
         {/* Derived Data Preview */}
         {burjPreview && (
-          <LinearGradient
-            colors={['rgba(139, 115, 85, 0.15)', 'rgba(139, 115, 85, 0.05)']}
-            style={styles.derivedCard}
-          >
-            <Text style={styles.derivedTitle}>{t('profile.astro.title')}</Text>
-            
-            <View style={styles.derivedRow}>
-              <View style={styles.derivedItem}>
-                <Text style={styles.derivedLabel}>{t('profile.astro.sign')}</Text>
-                <Text style={styles.derivedValue}>{burjPreview}</Text>
-              </View>
-              
-              <View style={styles.derivedItem}>
-                <Text style={styles.derivedLabel}>{t('profile.astro.element')}</Text>
-                <Text style={styles.derivedValue}>{elementPreview}</Text>
-              </View>
-            </View>
-
-            {!!ascendantPreview && (
-              <View style={[styles.derivedRow, { marginTop: 12 }]}>
-                <View style={styles.derivedItem}>
-                  <Text style={styles.derivedLabel}>{t('profile.astro.ascendant')}</Text>
-                  <Text style={styles.derivedValue}>{ascendantPreview}</Text>
-                </View>
-              </View>
-            )}
-          </LinearGradient>
+          <ProfileDerivedCard
+            burj={burjPreview}
+            element={elementPreview}
+            ascendant={ascendantPreview}
+          />
         )}
-        
+
         {/* Name Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('profile.name.title')}</Text>
-          <Text style={styles.sectionDescription}>
-            {t('profile.name.subtitle')}
-          </Text>
+        <ProfileSectionCard
+          icon="person-outline"
+          title={t('profile.name.title')}
+          description={t('profile.name.subtitle')}
+        >
           
           {/* Latin Name Autocomplete */}
           <View style={styles.inputGroup}>
@@ -842,14 +785,14 @@ export default function ProfileScreen() {
               placeholderTextColor={DarkTheme.textSecondary}
             />
           </View>
-        </View>
+        </ProfileSectionCard>
         
         {/* Mother's Name Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('profile.mother.title')}</Text>
-          <Text style={styles.sectionDescription}>
-            {t('profile.mother.subtitle')}
-          </Text>
+        <ProfileSectionCard
+          icon="people-outline"
+          title={t('profile.mother.title')}
+          description={t('profile.mother.subtitle')}
+        >
           
           {/* Latin Mother Name Autocomplete */}
           <View style={styles.inputGroup}>
@@ -892,12 +835,14 @@ export default function ProfileScreen() {
               placeholderTextColor={DarkTheme.textSecondary}
             />
           </View>
-        </View>
+        </ProfileSectionCard>
 
         {/* Birth Location Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('profile.birthLocation.title')}</Text>
-          <Text style={styles.sectionDescription}>{t('profile.birthLocation.subtitle')}</Text>
+        <ProfileSectionCard
+          icon="earth-outline"
+          title={t('profile.birthLocation.title')}
+          description={t('profile.birthLocation.subtitle')}
+        >
 
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>{t('profile.birthLocation.label')}</Text>
@@ -976,14 +921,14 @@ export default function ProfileScreen() {
 
             <Text style={styles.inputHint}>{t('profile.birthLocation.hint')}</Text>
           </View>
-        </View>
+        </ProfileSectionCard>
         
         {/* Location Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('profile.location.title')}</Text>
-          <Text style={styles.sectionDescription}>
-            {t('profile.location.subtitle')}
-          </Text>
+        <ProfileSectionCard
+          icon="location-outline"
+          title={t('profile.location.title')}
+          description={t('profile.location.subtitle')}
+        >
           
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>{t('profile.location.label')}</Text>
@@ -1031,7 +976,7 @@ export default function ProfileScreen() {
 
             <Text style={styles.inputHint}>{t('profile.location.autoDetect')}</Text>
           </View>
-        </View>
+        </ProfileSectionCard>
         
         {/* Privacy Notice */}
         <View style={styles.privacyNotice}>
@@ -1044,74 +989,61 @@ export default function ProfileScreen() {
         {/* Action Buttons */}
         <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
           <LinearGradient
-            colors={['#8B7355', '#6B5645']}
+            colors={BrandColors.gradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
             style={styles.saveGradient}
           >
             <Ionicons name="save" size={20} color="#fff" />
             <Text style={styles.saveButtonText}>{t('profile.save')}</Text>
           </LinearGradient>
         </TouchableOpacity>
-        
-        {/* AI Settings Button */}
-        <TouchableOpacity 
-          style={styles.aiSettingsButton} 
+
+        {/* AI Settings */}
+        <ProfileActionRow
+          icon="sparkles"
+          label={t('profile.aiSettings')}
+          tone="accent"
           onPress={() => router.push('/ai-settings')}
-        >
-          <Ionicons name="sparkles" size={20} color="#6366f1" />
-          <Text style={styles.aiSettingsButtonText}>{t('profile.aiSettings')}</Text>
-          <Ionicons name="chevron-forward" size={20} color={DarkTheme.textSecondary} />
-        </TouchableOpacity>
-        
+        />
+
         {/* Privacy & Data Section */}
-        <View style={styles.privacySection}>
-          <Text style={styles.privacySectionTitle}>{t('profile.privacyDataTitle')}</Text>
-          
-          {/* Export Data Button */}
-          <TouchableOpacity 
-            style={styles.exportButton} 
+        <ProfileSectionCard icon="shield-checkmark-outline" title={t('profile.privacyDataTitle')}>
+          <ProfileActionRow
+            icon="download-outline"
+            label={t('profile.exportMyData')}
+            tone="positive"
             onPress={handleExportData}
-          >
-            <Ionicons name="download-outline" size={20} color="#10b981" />
-            <Text style={styles.exportButtonText}>{t('profile.exportMyData')}</Text>
-            <Ionicons name="chevron-forward" size={20} color={DarkTheme.textSecondary} />
-          </TouchableOpacity>
-          
-          {/* Sign Out Button (only show if in account mode) */}
+          />
+
+          {/* Sign Out / Delete Account (only show if in account mode) */}
           {profile.mode === 'account' && (
             <>
-              <TouchableOpacity 
-                style={styles.signOutButton} 
+              <ProfileActionRow
+                icon="log-out-outline"
+                label={t('profile.signOut')}
+                tone="danger"
                 onPress={handleSignOut}
-              >
-                <Ionicons name="log-out-outline" size={20} color="#ef4444" />
-                <Text style={styles.signOutButtonText}>{t('profile.signOut')}</Text>
-                <Ionicons name="chevron-forward" size={20} color={DarkTheme.textSecondary} />
-              </TouchableOpacity>
-              
-              {/* Delete Account Button */}
-              <TouchableOpacity 
-                style={styles.deleteAccountButton} 
+              />
+              <ProfileActionRow
+                icon="trash-outline"
+                label={t('profile.deleteAccount')}
+                tone="critical"
                 onPress={handleDeleteAccount}
-              >
-                <Ionicons name="trash-outline" size={20} color="#dc2626" />
-                <Text style={styles.deleteAccountButtonText}>{t('profile.deleteAccount')}</Text>
-                <Ionicons name="chevron-forward" size={20} color={DarkTheme.textSecondary} />
-              </TouchableOpacity>
+              />
             </>
           )}
-          
-          {/* Sign In Button (only show if in guest mode) */}
+
+          {/* Sign In (only show if in guest mode) */}
           {profile.mode === 'guest' && (
-            <TouchableOpacity 
-              style={styles.signInButton} 
+            <ProfileActionRow
+              icon="log-in-outline"
+              label={t('profile.signIn')}
+              tone="positive"
               onPress={() => router.push('/auth')}
-            >
-              <Ionicons name="log-in-outline" size={20} color="#10b981" />
-              <Text style={styles.signInButtonText}>{t('profile.signIn')}</Text>
-              <Ionicons name="chevron-forward" size={20} color={DarkTheme.textSecondary} />
-            </TouchableOpacity>
+            />
           )}
-          
+
           {/* Privacy Notice */}
           <View style={styles.privacyNoticeCard}>
             <Ionicons name="shield-checkmark" size={16} color="#10b981" />
@@ -1119,29 +1051,26 @@ export default function ProfileScreen() {
               {t('profile.privacyNotice')}
             </Text>
           </View>
-          
+
           {/* Legal Links */}
           <View style={styles.legalLinks}>
-            <TouchableOpacity 
-              style={styles.legalLink}
+            <ProfileActionRow
+              compact
+              icon="document-text-outline"
+              label={t('profile.privacyPolicy')}
+              trailingIcon="open-outline"
               onPress={() => Linking.openURL('https://zaibaitech.github.io/asrar-mobile/privacy.html')}
-            >
-              <Ionicons name="document-text-outline" size={18} color={DarkTheme.textSecondary} />
-              <Text style={styles.legalLinkText}>{t('profile.privacyPolicy')}</Text>
-              <Ionicons name="open-outline" size={16} color={DarkTheme.textSecondary} />
-            </TouchableOpacity>
-            
-            <TouchableOpacity 
-              style={styles.legalLink}
+            />
+            <ProfileActionRow
+              compact
+              icon="document-text-outline"
+              label={t('profile.termsOfService')}
+              trailingIcon="open-outline"
               onPress={() => Linking.openURL('https://zaibaitech.github.io/asrar-mobile/terms.html')}
-            >
-              <Ionicons name="document-text-outline" size={18} color={DarkTheme.textSecondary} />
-              <Text style={styles.legalLinkText}>{t('profile.termsOfService')}</Text>
-              <Ionicons name="open-outline" size={16} color={DarkTheme.textSecondary} />
-            </TouchableOpacity>
+            />
           </View>
-        </View>
-        
+        </ProfileSectionCard>
+
         <TouchableOpacity style={styles.clearButton} onPress={handleClearProfile}>
           <Text style={styles.clearButtonText}>{t('profile.deleteAllMyData')}</Text>
         </TouchableOpacity>
@@ -1226,104 +1155,10 @@ const styles = StyleSheet.create({
   },
   
   // Completion Banner
-  completionBanner: {
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 24,
-  },
-  completionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  completionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: DarkTheme.textPrimary,
-    marginLeft: 8,
-  },
-  completionText: {
-    fontSize: 14,
-    color: DarkTheme.textSecondary,
-    marginBottom: 12,
-  },
-  completionBar: {
-    height: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  completionProgress: {
-    height: '100%',
-    backgroundColor: '#8B7355',
-  },
-  levelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  levelLabel: {
-    fontSize: 14,
-    color: DarkTheme.textSecondary,
-    marginRight: 8,
-  },
-  levelBadge: {
-    backgroundColor: 'rgba(139, 115, 85, 0.3)',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  levelText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#8B7355',
-  },
   
   // Section
-  section: {
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: DarkTheme.textPrimary,
-    marginBottom: 4,
-  },
-  sectionDescription: {
-    fontSize: 14,
-    color: DarkTheme.textSecondary,
-    marginBottom: 12,
-  },
   
   // Derived Data
-  derivedCard: {
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 24,
-  },
-  derivedTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: DarkTheme.textPrimary,
-    marginBottom: 12,
-  },
-  derivedRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-  },
-  derivedItem: {
-    alignItems: 'center',
-  },
-  derivedLabel: {
-    fontSize: 12,
-    color: DarkTheme.textSecondary,
-    marginBottom: 4,
-  },
-  derivedValue: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#8B7355',
-  },
   
   // Input
   inputGroup: {
@@ -1363,7 +1198,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: DarkTheme.textPrimary,
     borderWidth: 1,
-    borderColor: 'rgba(139, 115, 85, 0.3)',
+    borderColor: 'rgba(99, 102, 241, 0.3)',
   },
   inputHint: {
     fontSize: 12,
@@ -1374,21 +1209,21 @@ const styles = StyleSheet.create({
   
   // Date Picker
   dateButton: {
-    backgroundColor: 'rgba(139, 115, 85, 0.15)',
+    backgroundColor: 'rgba(99, 102, 241, 0.1)',
     padding: 14,
     borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: 'rgba(139, 115, 85, 0.3)',
+    borderColor: 'rgba(99, 102, 241, 0.3)',
   },
   dateButtonText: {
     fontSize: 15,
     color: DarkTheme.textPrimary,
   },
   dateConfirmButton: {
-    backgroundColor: '#8B7355',
+    backgroundColor: BrandColors.indigo,
     padding: 12,
     borderRadius: 8,
     marginTop: 12,
@@ -1430,7 +1265,7 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
   locationButton: {
-    backgroundColor: '#8B7355',
+    backgroundColor: BrandColors.indigo,
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
@@ -1443,7 +1278,7 @@ const styles = StyleSheet.create({
   privacyNotice: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(139, 115, 85, 0.1)',
+    backgroundColor: 'rgba(99, 102, 241, 0.1)',
     padding: 12,
     borderRadius: 8,
     marginBottom: 24,
@@ -1473,110 +1308,8 @@ const styles = StyleSheet.create({
     color: '#fff',
     marginLeft: 8,
   },
-  aiSettingsButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(99, 102, 241, 0.1)',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(99, 102, 241, 0.3)',
-  },
-  aiSettingsButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#6366f1',
-    marginLeft: 8,
-    flex: 1,
-  },
   
   // Privacy & Data Section
-  privacySection: {
-    marginTop: 8,
-    marginBottom: 16,
-  },
-  privacySectionTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: DarkTheme.textSecondary,
-    marginBottom: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  exportButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-  },
-  exportButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#10b981',
-    marginLeft: 8,
-    flex: 1,
-  },
-  signOutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
-  },
-  signOutButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#ef4444',
-    marginLeft: 8,
-    flex: 1,
-  },
-  signInButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-  },
-  signInButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#10b981',
-    marginLeft: 8,
-    flex: 1,
-  },
-  deleteAccountButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(220, 38, 38, 0.1)',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(220, 38, 38, 0.3)',
-  },
-  deleteAccountButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#dc2626',
-    marginLeft: 8,
-    flex: 1,
-  },
   privacyNoticeCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1598,19 +1331,6 @@ const styles = StyleSheet.create({
   legalLinks: {
     marginTop: 16,
     gap: 8,
-  },
-  legalLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    backgroundColor: DarkTheme.cardBackground,
-    borderRadius: 8,
-    gap: 8,
-  },
-  legalLinkText: {
-    fontSize: 14,
-    color: DarkTheme.textSecondary,
-    flex: 1,
   },
   
   clearButton: {

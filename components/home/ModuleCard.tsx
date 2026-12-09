@@ -8,6 +8,7 @@
  * - Element-based color symbolism (Fire/Earth/Air/Water)
  */
 
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -27,6 +28,7 @@ export function ModuleCard({
   titleArabic,
   description,
   icon,
+  iconName,
   element,
   onPress,
   comingSoon = false,
@@ -80,7 +82,13 @@ export function ModuleCard({
           <View style={styles.content}>
             {/* Icon and Title Row */}
             <View style={styles.header}>
-              <Text style={styles.icon}>{icon}</Text>
+              {iconName ? (
+                <View style={[styles.iconTile, { borderColor: accent.primary }]}>
+                  <Ionicons name={iconName} size={28} color={accent.primary} />
+                </View>
+              ) : (
+                <Text style={styles.icon}>{icon}</Text>
+              )}
               <View style={styles.titleContainer}>
                 <Text style={styles.title}>{title}</Text>
                 <Text style={[styles.titleArabic, { color: accent.secondary }]}>
@@ -152,6 +160,16 @@ const styles = StyleSheet.create({
   },
   icon: {
     fontSize: 48,
+    marginRight: Spacing.lg,
+  },
+  iconTile: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginRight: Spacing.lg,
   },
   titleContainer: {

@@ -402,3 +402,17 @@ export default {
   getButtonStyle,
   Accessibility,
 };
+
+// ==================== BRAND (asrar.app web parity) ====================
+// Indigo-600 -> Purple-600, the primary gradient used on the asrar.app website
+// (tailwind: from-indigo-600 to-purple-600).
+export const BrandColors = {
+  indigo: '#4F46E5',                          // indigo-600
+  purple: '#9333EA',                          // purple-600
+  indigoHover: '#4338CA',                     // indigo-700
+  purpleHover: '#7E22CE',                     // purple-700
+  gradient: ['#4F46E5', '#9333EA'] as const,  // primary buttons
+  indigoTint: 'rgba(99, 102, 241, 0.15)',     // chips, active tabs
+  indigoBorder: 'rgba(99, 102, 241, 0.35)',   // outlines
+  accentText: '#A5B4FC',                      // indigo-300, readable on dark
+};
