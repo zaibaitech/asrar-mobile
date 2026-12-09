@@ -2,13 +2,21 @@
  * Type definitions for Home Screen components
  */
 
+import type { Ionicons } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
 import { ElementType } from '../../contexts/ThemeContext';
+
+/** Valid Ionicons glyph name */
+export type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
 export interface ModuleCardProps {
   title: string;
   titleArabic: string;
   description: string;
-  icon: string; // Emoji or icon name
+  /** Legacy emoji icon. Prefer iconName. */
+  icon?: string;
+  /** Ionicons glyph rendered in the card's icon tile */
+  iconName?: IoniconName;
   element: ElementType;
   onPress: () => void;
   comingSoon?: boolean;

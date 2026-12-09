@@ -210,7 +210,7 @@ export const translations = {
     authScreen: {
       brand: {
         title: "Asrariya ✦",
-        subtitle: "Sacred Numerology & Mysticism",
+        subtitle: "Reflections from the science of letters",
       },
       or: "or",
       privacyNotice: "Your data is encrypted and secure. We never share your personal information.",
@@ -10921,7 +10921,7 @@ WITH this knowledge, they understand: "We're both trying to feel safe×just in d
     authScreen: {
       brand: {
         title: "Asrariya ✦",
-        subtitle: "Numérologie sacrée et mysticisme",
+        subtitle: "Réflexions issues de la science des lettres",
       },
       or: "ou",
       privacyNotice: "Vos données sont chiffrées et sécurisées. Nous ne partageons jamais vos informations personnelles.",
@@ -24081,7 +24081,7 @@ AVEC cette connaissance, ils comprennent : "Nous essayons tous les deux de nous 
     authScreen: {
       brand: {
         title: "Asrariya ✦",
-        subtitle: "علم الأعداد المقدس والتصوف",
+        subtitle: "تأملات من علم الحروف",
       },
       or: "أو",
       privacyNotice: "بياناتك مشفرة وآمنة. لا نشارك معلوماتك الشخصية أبدًا.",

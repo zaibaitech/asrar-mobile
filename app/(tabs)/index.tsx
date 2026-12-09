@@ -66,7 +66,7 @@ const getModules = (t: any): (Omit<ModuleCardProps, 'onPress'> & { id: string })
     title: t('modules.calculator.title'),
     titleArabic: 'حاسبة الأبجد',
     description: t('modules.calculator.description'),
-    icon: '🧮',
+    iconName: 'calculator-outline' as const,
     element: 'fire',
     comingSoon: false,
   },
@@ -75,7 +75,7 @@ const getModules = (t: any): (Omit<ModuleCardProps, 'onPress'> & { id: string })
     title: t('modules.nameDestiny.title'),
     titleArabic: 'قدر الأسماء',
     description: t('modules.nameDestiny.description'),
-    icon: '📜',
+    iconName: 'document-text-outline' as const,
     element: 'earth',
     comingSoon: false,
   },
@@ -84,7 +84,7 @@ const getModules = (t: any): (Omit<ModuleCardProps, 'onPress'> & { id: string })
     title: t('modules.whoAmI.title'),
     titleArabic: 'مَن أنا',
     description: t('modules.whoAmI.description'),
-    icon: '🔮',
+    iconName: 'person-circle-outline' as const,
     element: 'water',
     comingSoon: false,
   },
@@ -95,7 +95,7 @@ const getModules = (t: any): (Omit<ModuleCardProps, 'onPress'> & { id: string })
     title: t('modules.guidedIstikhara.title'),
     titleArabic: 'الاستخارة الموجهة',
     description: t('modules.guidedIstikhara.description'),
-    icon: '🕊️',
+    iconName: 'leaf-outline' as const,
     element: 'earth' as const,
     comingSoon: false,
   }] : []),
@@ -104,7 +104,7 @@ const getModules = (t: any): (Omit<ModuleCardProps, 'onPress'> & { id: string })
     title: t('modules.bestDates.title'),
     titleArabic: 'الاختيارات',
     description: t('modules.bestDates.description'),
-    icon: '⭐',
+    iconName: 'calendar-outline' as const,
     element: 'air',
     comingSoon: false,
   },
@@ -113,7 +113,7 @@ const getModules = (t: any): (Omit<ModuleCardProps, 'onPress'> & { id: string })
     title: t('modules.compatibility.title'),
     titleArabic: 'التوافق',
     description: t('modules.compatibility.description'),
-    icon: '⚖️',
+    iconName: 'scale-outline' as const,
     element: 'air',
     comingSoon: false,
   },
@@ -132,7 +132,7 @@ const getModules = (t: any): (Omit<ModuleCardProps, 'onPress'> & { id: string })
     title: t('modules.prayerTimes.title'),
     titleArabic: 'مواقيت الصلاة',
     description: t('modules.prayerTimes.description'),
-    icon: '🕌',
+    iconName: 'time-outline' as const,
     element: 'water',
     comingSoon: false,
   },
@@ -141,7 +141,7 @@ const getModules = (t: any): (Omit<ModuleCardProps, 'onPress'> & { id: string })
     title: t('modules.quran.title'),
     titleArabic: 'القرآن الكريم',
     description: t('modules.quran.description'),
-    icon: '📖',
+    iconName: 'book-outline' as const,
     element: 'water',
     comingSoon: false,
   },
@@ -150,7 +150,7 @@ const getModules = (t: any): (Omit<ModuleCardProps, 'onPress'> & { id: string })
     title: t('modules.qibla.title'),
     titleArabic: 'القبلة',
     description: t('modules.qibla.description'),
-    icon: '🧭',
+    iconName: 'compass-outline' as const,
     element: 'earth',
     comingSoon: false,
   },
@@ -665,7 +665,11 @@ export default function HomeScreen() {
                   styles.moduleCompactIcon,
                   { borderColor: getModuleAccentColor(module.element) }
                 ]}>
-                  <Text style={styles.moduleCompactEmoji}>{module.icon}</Text>
+                  <Ionicons
+                    name={module.iconName ?? 'apps-outline'}
+                    size={24}
+                    color={getModuleAccentColor(module.element)}
+                  />
                 </View>
                 <Text style={styles.moduleCompactLabel} numberOfLines={1}>
                   {module.title}
@@ -702,7 +706,11 @@ export default function HomeScreen() {
                   styles.moduleIcon,
                   { borderColor: getModuleAccentColor(module.element) }
                 ]}>
-                  <Text style={styles.moduleIconEmoji}>{module.icon}</Text>
+                  <Ionicons
+                    name={module.iconName ?? 'apps-outline'}
+                    size={28}
+                    color={getModuleAccentColor(module.element)}
+                  />
                 </View>
                 <Text style={styles.moduleIconLabel} numberOfLines={1}>
                   {module.title}
@@ -963,9 +971,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 6,
   },
-  moduleCompactEmoji: {
-    fontSize: 22,
-  },
   moduleCompactLabel: {
     fontSize: 9,
     fontWeight: Typography.weightMedium,
@@ -997,9 +1002,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 6,
-  },
-  moduleIconEmoji: {
-    fontSize: 28,
   },
   moduleIconLabel: {
     fontSize: 10,
